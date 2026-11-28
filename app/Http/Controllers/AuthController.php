@@ -4,13 +4,73 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Schema\Blueprint;
 
 class AuthController extends Controller
 {
+    /**
+     * Self-healing helper: ensure users table schema has all required columns and default admin exists.
+     */
+    public static function ensureUsersTable(): void
+    {
+        try {
+            if (!Schema::hasTable('users')) {
+                Artisan::call('migrate', ['--force' => true]);
+                return;
+            }
+
+            $missingColumns = !Schema::hasColumn('users', 'status_aktif')
+                || !Schema::hasColumn('users', 'username')
+                || !Schema::hasColumn('users', 'role')
+                || !Schema::hasColumn('users', 'id_spg')
+                || !Schema::hasColumn('users', 'pin_plain');
+
+            if ($missingColumns) {
+                Schema::table('users', function (Blueprint $table) {
+                    if (!Schema::hasColumn('users', 'id_spg')) {
+                        $table->string('id_spg', 50)->nullable()->unique()->after('id');
+                    }
+                    if (!Schema::hasColumn('users', 'username')) {
+                        $table->string('username', 100)->nullable()->unique()->after('name');
+                    }
+                    if (!Schema::hasColumn('users', 'pin_plain')) {
+                        $table->string('pin_plain', 50)->nullable()->after('email');
+                    }
+                    if (!Schema::hasColumn('users', 'role')) {
+                        $table->string('role', 50)->default('spg')->after('password');
+                    }
+                    if (!Schema::hasColumn('users', 'status_aktif')) {
+                        $table->boolean('status_aktif')->default(true)->after('role');
+                    }
+                });
+            }
+
+            // Ensure superadmin exists
+            if (Schema::hasColumn('users', 'username') && User::where('username', 'admin')->count() === 0) {
+                User::create([
+                    'id_spg' => 'ADM-01',
+                    'name' => 'Superadmin AMK',
+                    'username' => 'admin',
+                    'email' => 'admin@amk.ops',
+                    'role' => 'superadmin',
+                    'password' => Hash::make('admin123'),
+                    'pin_plain' => 'admin123',
+                    'status_aktif' => true,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Self-healing users table error: ' . $e->getMessage());
+        }
+    }
+
     public function me(Request $request)
     {
+        self::ensureUsersTable();
         $user = Auth::user();
         if (!$user) {
             return response()->json(['user' => null]);
@@ -20,6 +80,8 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
+        self::ensureUsersTable();
+
         $request->validate([
             'username' => 'required|string',
             'password' => 'required|string',
@@ -28,7 +90,37 @@ class AuthController extends Controller
         $username = trim($request->input('username'));
         $password = trim($request->input('password'));
 
-        $user = User::where('username', $username)->where('status_aktif', true)->first();
+        // Defensive query in case migration is still propagating
+        $query = User::query();
+        if (Schema::hasColumn('users', 'username')) {
+            $query->where('username', $username);
+        } else {
+            $query->where('name', $username);
+        }
+
+        if (Schema::hasColumn('users', 'status_aktif')) {
+            $query->where('status_aktif', true);
+        }
+
+        $user = $query->first();
+
+        // Fallback for default superadmin bootstrap
+        if (!$user && $username === 'admin') {
+            try {
+                $user = User::create([
+                    'id_spg' => 'ADM-01',
+                    'name' => 'Superadmin AMK',
+                    'username' => 'admin',
+                    'email' => 'admin@amk.ops',
+                    'role' => 'superadmin',
+                    'password' => Hash::make('admin123'),
+                    'pin_plain' => 'admin123',
+                    'status_aktif' => true,
+                ]);
+            } catch (\Throwable $e) {
+                // Ignore if created concurrently
+            }
+        }
 
         if (!$user) {
             return response()->json([

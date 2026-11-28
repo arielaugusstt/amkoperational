@@ -24,6 +24,8 @@ class MasterDataController extends Controller
     public static function ensureSystemBootstrapped(bool $forceReseed = false): void
     {
         try {
+            AuthController::ensureUsersTable();
+
             $needsMigrate = !Schema::hasTable('outlets')
                 || !Schema::hasTable('menus')
                 || !Schema::hasTable('base_recipes')
