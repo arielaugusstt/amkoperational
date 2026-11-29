@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <!-- Background subtle glow / gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5E4"/>
+      <stop offset="100%" stop-color="#FFE3E1"/>
+    </linearGradient>
+    <linearGradient id="catFur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFA845"/>
+      <stop offset="50%" stop-color="#FF9626"/>
+      <stop offset="100%" stop-color="#F28212"/>
+    </linearGradient>
+    <linearGradient id="whiteFur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFF2E8"/>
+    </linearGradient>
+    <linearGradient id="earInner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB3C6"/>
+      <stop offset="100%" stop-color="#FF8EAA"/>
+    </linearGradient>
+    <radialGradient id="blush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF6B8B" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#FF6B8B" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Drop shadow for depth -->
+    <filter id="softShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#7A3E1D" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Circular Badge Background -->
+  <circle cx="64" cy="64" r="60" fill="url(#bgGrad)" stroke="#FFD1BA" stroke-width="3" filter="url(#softShadow)"/>
+
+  <!-- Left Ear -->
+  <path d="M 28 56 Q 16 18 48 26 Z" fill="url(#catFur)" stroke="#D96805" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Left Inner Ear -->
+  <path d="M 30 50 Q 22 25 44 32 Z" fill="url(#earInner)"/>
+
+  <!-- Right Ear -->
+  <path d="M 100 56 Q 112 18 80 26 Z" fill="url(#catFur)" stroke="#D96805" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Right Inner Ear -->
+  <path d="M 98 50 Q 106 25 84 32 Z" fill="url(#earInner)"/>
+
+  <!-- Chubby Cat Head -->
+  <ellipse cx="64" cy="68" rx="44" ry="38" fill="url(#catFur)" stroke="#D96805" stroke-width="2"/>
+
+  <!-- White Muzzle / Chubby Cheeks Patch -->
+  <ellipse cx="64" cy="79" rx="26" ry="20" fill="url(#whiteFur)"/>
+
+  <!-- Cute Tabby Forehead Stripes -->
+  <path d="M 64 36 L 64 46" stroke="#D96805" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 54 39 L 56 47" stroke="#D96805" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 74 39 L 72 47" stroke="#D96805" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Big Sparkly Eyes -->
+  <!-- Left Eye -->
+  <ellipse cx="46" cy="63" rx="7" ry="8.5" fill="#2C1A1D"/>
+  <circle cx="44" cy="60" r="3" fill="#FFFFFF"/>
+  <circle cx="48.5" cy="66" r="1.4" fill="#FFFFFF"/>
+  <circle cx="43.5" cy="66.5" r="0.8" fill="#FFFFFF"/>
+
+  <!-- Right Eye -->
+  <ellipse cx="82" cy="63" rx="7" ry="8.5" fill="#2C1A1D"/>
+  <circle cx="80" cy="60" r="3" fill="#FFFFFF"/>
+  <circle cx="84.5" cy="66" r="1.4" fill="#FFFFFF"/>
+  <circle cx="79.5" cy="66.5" r="0.8" fill="#FFFFFF"/>
+
+  <!-- Rosy Blushing Cheeks -->
+  <ellipse cx="34" cy="72" rx="7" ry="4.5" fill="url(#blush)"/>
+  <ellipse cx="94" cy="72" rx="7" ry="4.5" fill="url(#blush)"/>
+
+  <!-- Cute Pink Triangle Nose -->
+  <path d="M 61 72 Q 64 71 67 72 Q 64 76 61 72 Z" fill="#FF5E7E"/>
+
+  <!-- Cute :3 Kitty Mouth -->
+  <path d="M 64 74 Q 64 78 59 78 Q 55 78 54 75" fill="none" stroke="#683416" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 64 74 Q 64 78 69 78 Q 73 78 74 75" fill="none" stroke="#683416" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Cute Whiskers (Left) -->
+  <path d="M 33 69 Q 20 67 15 69" fill="none" stroke="#D96805" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M 33 74 Q 21 76 17 80" fill="none" stroke="#D96805" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Cute Whiskers (Right) -->
+  <path d="M 95 69 Q 108 67 113 69" fill="none" stroke="#D96805" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M 95 74 Q 107 76 111 80" fill="none" stroke="#D96805" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Tiny Peeking Cute Paws at the bottom -->
+  <!-- Left Paw -->
+  <ellipse cx="44" cy="100" rx="11" ry="8" fill="url(#whiteFur)" stroke="#E59866" stroke-width="1.5"/>
+  <line x1="41" y1="96" x2="41" y2="103" stroke="#FFB3C6" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="46" y1="96" x2="46" y2="103" stroke="#FFB3C6" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Right Paw -->
+  <ellipse cx="84" cy="100" rx="11" ry="8" fill="url(#whiteFur)" stroke="#E59866" stroke-width="1.5"/>
+  <line x1="81" y1="96" x2="81" y2="103" stroke="#FFB3C6" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="86" y1="96" x2="86" y2="103" stroke="#FFB3C6" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

@@ -6,6 +6,13 @@
 
         <title>{{ config('app.name', 'Laravel') }}</title>
 
+        <!-- Super Cute Kawaii Cat Favicon -->
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=cat1">
+        <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}?v=cat1">
+        <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=cat1">
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=cat1">
+        <meta name="theme-color" content="#FFE3E1">
+
         @fonts
 
         <!-- Styles / Scripts -->
