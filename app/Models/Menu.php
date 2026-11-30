@@ -8,7 +8,14 @@ class Menu extends Model
 {
     protected $table = 'menus';
 
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'name',
+        'menu_group',
+        'report_category',
+        'cup_ingredient_id',
+        'sort_order',
+        'is_active',
+    ];
 
     protected $casts = [
         'sort_order' => 'integer',
@@ -41,6 +48,7 @@ class Menu extends Model
     public function getPriceForTier(string $tier): ?int
     {
         $priceObj = $this->prices->firstWhere('price_tier', $tier);
+
         return $priceObj ? $priceObj->price : null;
     }
 
@@ -59,12 +67,13 @@ class Menu extends Model
             'amk_kurma' => '5. AMK Kurma',
             'kemasan' => '6. Kemasan',
         ];
+
         return $labels[$this->menu_group] ?? $this->menu_group;
     }
 
     public function getKodeItemAttribute()
     {
-        return 'MENU_' . str_pad((string)$this->sort_order, 2, '0', STR_PAD_LEFT);
+        return 'MENU_'.str_pad((string) $this->sort_order, 2, '0', STR_PAD_LEFT);
     }
 
     public function getUrutanAttribute()

@@ -13,26 +13,27 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Protected Users / Auth (Superadmin) — use firstOrCreate to preserve custom changed password
-        User::firstOrCreate(
-            ['username' => 'admin'],
-            [
-                'id_spg' => 'ADM-01',
-                'name' => 'Superadmin AMK',
-                'email' => 'admin@amk.ops',
-                'role' => 'superadmin',
-                'password' => Hash::make('admin123'),
-                'pin_plain' => 'admin123',
-                'status_aktif' => true,
-            ]
-        );
+        // 1. Protected Users / Auth (Superadmin) — only created in local/testing
+        if (app()->environment('local', 'testing')) {
+            User::firstOrCreate(
+                ['username' => 'admin'],
+                [
+                    'id_spg' => 'ADM-01',
+                    'name' => 'Superadmin AMK',
+                    'email' => 'admin@amk.ops',
+                    'role' => 'superadmin',
+                    'password' => Hash::make('admin123'),
+                    'status_aktif' => true,
+                ]
+            );
+        }
 
         // 2. Protected Menu 1 Nominal & QTY Configs (for Daily Cash/QRIS/WA Reports)
         $nominals = [
             ['kode_kategori' => 'NOM_AMK',    'label_input_nominal' => 'Penjualan AMK Murni (Rp)',   'keterangan_bantu' => 'Total omzet seluruh varian AMK Reguler, Jumbo & Premium (tanpa Kurma)', 'urutan' => 1],
             ['kode_kategori' => 'NOM_KURMA',  'label_input_nominal' => 'Penjualan AMK Kurma (Rp)',   'keterangan_bantu' => 'Total omzet khusus menu AMK Kurma', 'urutan' => 2],
             ['kode_kategori' => 'NOM_AMKOPI', 'label_input_nominal' => 'Penjualan AMKopi (Rp)',      'keterangan_bantu' => 'Total omzet khusus menu AMKopi', 'urutan' => 3],
-            ['kode_kategori' => 'NOM_KEMASAN','label_input_nominal' => 'Penjualan Air Mineral (Rp)', 'keterangan_bantu' => 'Total omzet penjualan Le Minerale 600 ml', 'urutan' => 4],
+            ['kode_kategori' => 'NOM_KEMASAN', 'label_input_nominal' => 'Penjualan Air Mineral (Rp)', 'keterangan_bantu' => 'Total omzet penjualan Le Minerale 600 ml', 'urutan' => 4],
         ];
         foreach ($nominals as $nom) {
             Menu1NominalConfig::updateOrCreate(

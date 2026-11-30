@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class RecipeBatchComponent extends Model
 {
     protected $table = 'recipe_batch_components';
-    protected $guarded = [];
+
+    protected $fillable = ['batch_id', 'ingredient_id', 'takaran_per_batch', 'satuan_pakai'];
 
     protected function casts(): array
     {
@@ -16,4 +17,3 @@ class RecipeBatchComponent extends Model
         ];
     }
 }
-

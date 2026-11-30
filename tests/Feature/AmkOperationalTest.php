@@ -7,6 +7,7 @@ use App\Models\MasterStand;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AmkOperationalTest extends TestCase
@@ -18,6 +19,7 @@ class AmkOperationalTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
     }
+
     public function test_login_spg_and_admin_works(): void
     {
         // Create an SPG for testing
@@ -26,8 +28,7 @@ class AmkOperationalTest extends TestCase
             'name' => 'SPG Test',
             'username' => 'spg1',
             'email' => 'spg1@amkoperational.com',
-            'pin_plain' => '1234',
-            'password' => \Illuminate\Support\Facades\Hash::make('1234'),
+            'password' => Hash::make('1234'),
             'role' => 'spg',
             'status_aktif' => true,
         ]);
@@ -57,8 +58,7 @@ class AmkOperationalTest extends TestCase
                 'id_spg' => 'SPG-99',
                 'name' => 'SPG Tester',
                 'email' => 'spg_tester@test.com',
-                'pin_plain' => '1234',
-                'password' => \Illuminate\Support\Facades\Hash::make('1234'),
+                'password' => Hash::make('1234'),
                 'role' => 'spg',
                 'status_aktif' => true,
             ]
@@ -76,8 +76,7 @@ class AmkOperationalTest extends TestCase
                 'id_spg' => 'SPG-99',
                 'name' => 'SPG Tester',
                 'email' => 'spg_tester@test.com',
-                'pin_plain' => '1234',
-                'password' => \Illuminate\Support\Facades\Hash::make('1234'),
+                'password' => Hash::make('1234'),
                 'role' => 'spg',
                 'status_aktif' => true,
             ]
@@ -118,7 +117,7 @@ class AmkOperationalTest extends TestCase
                 'QTY_CUP_16' => 10,
                 'QTY_CUP_KURMA' => 5,
                 'QTY_CUP_KOPI' => 5,
-            ]
+            ],
         ]);
         $successRes->assertStatus(200);
         $successRes->assertJsonPath('success', true);
@@ -132,8 +131,7 @@ class AmkOperationalTest extends TestCase
                 'id_spg' => 'SPG-99',
                 'name' => 'SPG Tester',
                 'email' => 'spg_tester@test.com',
-                'pin_plain' => '1234',
-                'password' => \Illuminate\Support\Facades\Hash::make('1234'),
+                'password' => Hash::make('1234'),
                 'role' => 'spg',
                 'status_aktif' => true,
             ]
@@ -203,6 +201,7 @@ class AmkOperationalTest extends TestCase
         $delRes = $this->actingAs($admin)->postJson('/api/admin/delete-operational-data', [
             'scope' => 'date',
             'tanggal' => '2026-11-13',
+            'confirm_password' => 'admin123',
         ]);
         $delRes->assertStatus(200);
         $delRes->assertJsonPath('success', true);

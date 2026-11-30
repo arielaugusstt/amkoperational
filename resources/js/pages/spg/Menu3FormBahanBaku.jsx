@@ -6,6 +6,7 @@ import {
 import NotificationBanner from '../../components/NotificationBanner';
 import { useLocalStoragePersistence } from '../../hooks/useLocalStoragePersistence';
 import { formatDateIndo } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function Menu3FormBahanBaku({
     stands = [],
@@ -46,7 +47,7 @@ export default function Menu3FormBahanBaku({
         if (!selectedStand?.id || !tanggal) return;
 
         setLoadingData(true);
-        fetch(`/api/menu3/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
+        apiFetch(`/api/menu3/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
             .then(res => res.json())
             .then(data => {
                 setMenu1Available(!!data.menu1_available);
@@ -92,14 +93,8 @@ export default function Menu3FormBahanBaku({
 
         setIsSubmitting(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/menu3/submit', {
+            const res = await apiFetch('/api/menu3/submit', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     stand_id: selectedStand.id,
                     tanggal: tanggal,
@@ -146,14 +141,8 @@ export default function Menu3FormBahanBaku({
         });
 
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/stock-opname/submit', {
+            const res = await apiFetch('/api/stock-opname/submit', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     stand_id: selectedStand.id,
                     tanggal: tanggal,

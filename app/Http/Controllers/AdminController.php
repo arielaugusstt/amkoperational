@@ -2,27 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateRecipeParamRequest;
+use App\Http\Requests\UpdateSettingsRequest;
 use App\Models\AppSetting;
 use App\Models\DailyInventoryMenu3;
 use App\Models\DailyReportMenu1;
 use App\Models\DailySaleMenu2;
-use App\Models\MasterIngredient;
 use App\Models\MasterStand;
-use App\Models\RecipeGlobalParam;
+use App\Models\Menu;
 use App\Models\StandIngredientStock;
 use App\Models\StockOpnameRequest;
-use App\Services\ReverseAnalyticService;
+use App\Models\User;
+use App\Services\ReverseAnalyticsService;
 use App\Services\WhatsAppReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class AdminController extends Controller
 {
     protected $reverseService;
+
     protected $waService;
 
-    public function __construct(ReverseAnalyticService $reverseService, WhatsAppReportService $waService)
+    public function __construct(ReverseAnalyticsService $reverseService, WhatsAppReportService $waService)
     {
         $this->reverseService = $reverseService;
         $this->waService = $waService;
@@ -90,6 +96,7 @@ class AdminController extends Controller
     {
         $tanggal = $request->query('tanggal', date('Y-m-d'));
         $text = $this->waService->generateText($tanggal);
+
         return response()->json([
             'tanggal' => $tanggal,
             'text' => $text,
@@ -103,6 +110,7 @@ class AdminController extends Controller
         $endDate = $request->query('end_date', date('Y-m-d'));
 
         $data = $this->reverseService->compute($standId, $startDate, $endDate);
+
         return response()->json($data);
     }
 
@@ -114,6 +122,7 @@ class AdminController extends Controller
             $query->where('status', $status);
         }
         $list = $query->get();
+
         return response()->json(['data' => $list]);
     }
 
@@ -130,7 +139,7 @@ class AdminController extends Controller
         // Apply physical stock as current stock
         foreach ($items as $item) {
             $ingId = $item['ingredient_id'] ?? null;
-            $stokFisik = (float)($item['stok_fisik'] ?? 0);
+            $stokFisik = (float) ($item['stok_fisik'] ?? 0);
             if ($ingId) {
                 StandIngredientStock::updateOrCreate(
                     ['stand_id' => $opname->stand_id, 'ingredient_id' => $ingId],
@@ -172,16 +181,13 @@ class AdminController extends Controller
         ]);
     }
 
-    public function updateRecipeParam(Request $request)
+    public function updateRecipeParam(UpdateRecipeParamRequest $request)
     {
-        $request->validate([
-            'param_key' => 'required|string',
-            'nilai_param' => 'required|numeric',
-        ]);
+        $val = $request->input('param_value') ?? $request->input('nilai_param');
 
         $setting = AppSetting::updateOrCreate(
             ['setting_key' => $request->input('param_key')],
-            ['setting_value' => (string)$request->input('nilai_param')]
+            ['setting_value' => (string) $val]
         );
 
         return response()->json([
@@ -191,7 +197,7 @@ class AdminController extends Controller
         ]);
     }
 
-    public function updateSettings(Request $request)
+    public function updateSettings(UpdateSettingsRequest $request)
     {
         $settings = $request->input('settings', []);
         foreach ($settings as $key => $val) {
@@ -210,77 +216,120 @@ class AdminController extends Controller
     public function getSettings()
     {
         $settings = AppSetting::pluck('setting_value', 'setting_key');
+
         return response()->json(['settings' => $settings]);
     }
 
     public function deleteOperationalData(Request $request)
     {
+        $admin = Auth::user();
+        if (! $admin || $admin->role !== 'superadmin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Superadmin yang berhak menghapus data operasional.',
+            ], 403);
+        }
+
+        $confirmPassword = $request->input('confirm_password');
+        if (! $confirmPassword || ! Hash::check($confirmPassword, $admin->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Konfirmasi password Superadmin tidak valid.',
+            ], 422);
+        }
+
         $scope = $request->input('scope', 'date'); // 'date', 'stand', 'all'
         $tanggal = $request->input('tanggal', date('Y-m-d'));
         $standId = $request->input('stand_id');
 
-        $deletedM1 = 0;
-        $deletedM2 = 0;
-        $deletedM3 = 0;
-        $deletedOpname = 0;
-
         if ($scope === 'all') {
-            $deletedM1 = DailyReportMenu1::count();
-            $deletedM2 = DailySaleMenu2::count();
-            $deletedM3 = DailyInventoryMenu3::count();
-            $deletedOpname = StockOpnameRequest::count();
-
-            DailySaleMenu2::query()->delete();
-            DailyInventoryMenu3::query()->delete();
-            DailyReportMenu1::query()->delete();
-            StockOpnameRequest::query()->delete();
-
-            $msg = "Seluruh data transaksi operasional ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3, {$deletedOpname} Opname) berhasil dihapus.";
-        } elseif ($scope === 'stand' && $standId) {
-            $m1Q = DailyReportMenu1::where('stand_id', $standId)->where('tanggal', $tanggal);
-            $m2Q = DailySaleMenu2::where('stand_id', $standId)->where('tanggal', $tanggal);
-            $m3Q = DailyInventoryMenu3::where('stand_id', $standId)->where('tanggal', $tanggal);
-            $opQ = StockOpnameRequest::where('stand_id', $standId)->whereDate('created_at', $tanggal);
-
-            $deletedM1 = $m1Q->count();
-            $deletedM2 = $m2Q->count();
-            $deletedM3 = $m3Q->count();
-            $deletedOpname = $opQ->count();
-
-            $m2Q->delete();
-            $m3Q->delete();
-            $m1Q->delete();
-            $opQ->delete();
-
-            $msg = "Data stand pada tanggal {$tanggal} berhasil dihapus ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3).";
-        } else {
-            // scope === 'date'
-            $m1Q = DailyReportMenu1::where('tanggal', $tanggal);
-            $m2Q = DailySaleMenu2::where('tanggal', $tanggal);
-            $m3Q = DailyInventoryMenu3::where('tanggal', $tanggal);
-            $opQ = StockOpnameRequest::whereDate('created_at', $tanggal);
-
-            $deletedM1 = $m1Q->count();
-            $deletedM2 = $m2Q->count();
-            $deletedM3 = $m3Q->count();
-            $deletedOpname = $opQ->count();
-
-            $m2Q->delete();
-            $m3Q->delete();
-            $m1Q->delete();
-            $opQ->delete();
-
-            $msg = "Seluruh data laporan pada tanggal {$tanggal} berhasil dihapus ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3).";
+            $confirmText = trim((string) $request->input('confirm_text', ''));
+            if (config('app.env') === 'production' && $confirmText !== 'HAPUS SEMUA') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Di lingkungan production, Anda wajib mengetik konfirmasi teks HAPUS SEMUA.',
+                ], 422);
+            }
         }
+
+        $result = DB::transaction(function () use ($scope, $tanggal, $standId) {
+            $deletedM1 = 0;
+            $deletedM2 = 0;
+            $deletedM3 = 0;
+            $deletedOpname = 0;
+
+            if ($scope === 'all') {
+                $deletedM1 = DailyReportMenu1::count();
+                $deletedM2 = DailySaleMenu2::count();
+                $deletedM3 = DailyInventoryMenu3::count();
+                $deletedOpname = StockOpnameRequest::count();
+
+                DailySaleMenu2::query()->delete();
+                DailyInventoryMenu3::query()->delete();
+                DailyReportMenu1::query()->delete();
+                StockOpnameRequest::query()->delete();
+
+                $msg = "Seluruh data transaksi operasional ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3, {$deletedOpname} Opname) berhasil dihapus.";
+            } elseif ($scope === 'stand' && $standId) {
+                $m1Q = DailyReportMenu1::where('stand_id', $standId)->where('tanggal', $tanggal);
+                $m2Q = DailySaleMenu2::where('stand_id', $standId)->where('tanggal', $tanggal);
+                $m3Q = DailyInventoryMenu3::where('stand_id', $standId)->where('tanggal', $tanggal);
+                $opQ = StockOpnameRequest::where('stand_id', $standId)->whereDate('created_at', $tanggal);
+
+                $deletedM1 = $m1Q->count();
+                $deletedM2 = $m2Q->count();
+                $deletedM3 = $m3Q->count();
+                $deletedOpname = $opQ->count();
+
+                $m2Q->delete();
+                $m3Q->delete();
+                $m1Q->delete();
+                $opQ->delete();
+
+                $msg = "Data stand pada tanggal {$tanggal} berhasil dihapus ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3).";
+            } else {
+                // scope === 'date'
+                $m1Q = DailyReportMenu1::where('tanggal', $tanggal);
+                $m2Q = DailySaleMenu2::where('tanggal', $tanggal);
+                $m3Q = DailyInventoryMenu3::where('tanggal', $tanggal);
+                $opQ = StockOpnameRequest::whereDate('created_at', $tanggal);
+
+                $deletedM1 = $m1Q->count();
+                $deletedM2 = $m2Q->count();
+                $deletedM3 = $m3Q->count();
+                $deletedOpname = $opQ->count();
+
+                $m2Q->delete();
+                $m3Q->delete();
+                $m1Q->delete();
+                $opQ->delete();
+
+                $msg = "Seluruh data laporan pada tanggal {$tanggal} berhasil dihapus ({$deletedM1} Menu 1, {$deletedM2} Menu 2, {$deletedM3} Menu 3).";
+            }
+
+            return compact('deletedM1', 'deletedM2', 'deletedM3', 'deletedOpname', 'msg');
+        });
+
+        // Audit log
+        Log::channel('daily')->warning('Penghapusan data operasional AMK', [
+            'user_id' => $admin->id,
+            'username' => $admin->username,
+            'ip' => $request->ip(),
+            'scope' => $scope,
+            'tanggal' => $tanggal,
+            'stand_id' => $standId,
+            'deleted_total' => $result['deletedM1'] + $result['deletedM2'] + $result['deletedM3'] + $result['deletedOpname'],
+            'details' => $result,
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => $msg,
+            'message' => $result['msg'],
             'details' => [
-                'deleted_m1' => $deletedM1,
-                'deleted_m2' => $deletedM2,
-                'deleted_m3' => $deletedM3,
-                'deleted_opname' => $deletedOpname,
+                'deleted_m1' => $result['deletedM1'],
+                'deleted_m2' => $result['deletedM2'],
+                'deleted_m3' => $result['deletedM3'],
+                'deleted_opname' => $result['deletedOpname'],
             ],
         ]);
     }
@@ -288,9 +337,9 @@ class AdminController extends Controller
     public function biAnalytics(Request $request)
     {
         $monthParam = $request->query('month', date('Y-m')); // e.g. 2026-11
-        $monthStart = Carbon::parse($monthParam . '-01')->startOfMonth();
+        $monthStart = Carbon::parse($monthParam.'-01')->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
-        $daysInMonth = (int)$monthStart->daysInMonth;
+        $daysInMonth = (int) $monthStart->daysInMonth;
 
         $startDate = $request->query('start_date') ?: $monthStart->format('Y-m-d');
         $endDate = $request->query('end_date') ?: $monthEnd->format('Y-m-d');
@@ -302,13 +351,13 @@ class AdminController extends Controller
             if ($d <= $daysInMonth) {
                 $dt = $monthStart->copy()->day($d);
                 $dayName = $dt->format('D'); // Mon..Sun
-                $isWeekend = in_array((int)$dt->dayOfWeek, [Carbon::SATURDAY, Carbon::SUNDAY], true);
+                $isWeekend = in_array((int) $dt->dayOfWeek, [Carbon::SATURDAY, Carbon::SUNDAY], true);
                 $calendarDays[] = [
                     'day' => $d,
                     'date' => $dt->format('Y-m-d'),
                     'day_name' => $dayName,
                     'is_weekend' => $isWeekend,
-                    'is_sunday' => (int)$dt->dayOfWeek === Carbon::SUNDAY,
+                    'is_sunday' => (int) $dt->dayOfWeek === Carbon::SUNDAY,
                     'in_month' => true,
                 ];
             } else {
@@ -325,9 +374,9 @@ class AdminController extends Controller
 
         $outlets = MasterStand::where('status_aktif', true)->orderBy('blok_wa')->orderBy('urutan_tampil')->get();
         $outletsById = $outlets->keyBy('id');
-        $spgUsers = \App\Models\User::where('role', 'spg')->orderBy('name')->get(['id', 'id_spg', 'name', 'username', 'status_aktif']);
+        $spgUsers = User::where('role', 'spg')->orderBy('name')->get(['id', 'id_spg', 'name', 'username', 'status_aktif']);
         $spgById = $spgUsers->keyBy('id');
-        $allMenus = \App\Models\Menu::orderBy('sort_order')->get()->keyBy('id');
+        $allMenus = Menu::orderBy('sort_order')->get()->keyBy('id');
 
         // Query reports in range
         $m1Query = DailyReportMenu1::whereBetween('tanggal', [$startDate, $endDate]);
@@ -421,23 +470,23 @@ class AdminController extends Controller
             $qtys = $rep->qty_per_item ?? [];
             $tambahan = $rep->penjualan_tambahan ?? [];
 
-            $nomAmk = (int)($noms['NOM_AMK'] ?? 0);
-            $nomKopi = (int)($noms['NOM_AMKOPI'] ?? 0);
-            $nomKurma = (int)($noms['NOM_KURMA'] ?? 0);
-            $nomPtt = (int)($noms['NOM_PTT'] ?? 0);
-            $nomMineral = (int)($noms['NOM_KEMASAN'] ?? $noms['NOM_MINERAL'] ?? 0);
+            $nomAmk = (int) ($noms['NOM_AMK'] ?? 0);
+            $nomKopi = (int) ($noms['NOM_AMKOPI'] ?? 0);
+            $nomKurma = (int) ($noms['NOM_KURMA'] ?? 0);
+            $nomPtt = (int) ($noms['NOM_PTT'] ?? 0);
+            $nomMineral = (int) ($noms['NOM_KEMASAN'] ?? $noms['NOM_MINERAL'] ?? 0);
             $nomLain = 0;
             foreach ($tambahan as $t) {
-                $nomLain += (int)($t['nominal'] ?? 0);
+                $nomLain += (int) ($t['nominal'] ?? 0);
             }
-            $totOmzet = (int)$rep->total_semua_penjualan;
+            $totOmzet = (int) $rep->total_semua_penjualan;
 
-            $c12 = (int)($qtys['QTY_CUP_12'] ?? 0);
-            $c22 = (int)($qtys['QTY_CUP_22'] ?? 0);
-            $c16 = (int)($qtys['QTY_CUP_16'] ?? 0);
-            $cKurma = (int)($qtys['QTY_CUP_KURMA'] ?? 0);
-            $cKopi = (int)($qtys['QTY_CUP_KOPI'] ?? 0);
-            $cPtt = (int)($qtys['QTY_PTT'] ?? 0);
+            $c12 = (int) ($qtys['QTY_CUP_12'] ?? 0);
+            $c22 = (int) ($qtys['QTY_CUP_22'] ?? 0);
+            $c16 = (int) ($qtys['QTY_CUP_16'] ?? 0);
+            $cKurma = (int) ($qtys['QTY_CUP_KURMA'] ?? 0);
+            $cKopi = (int) ($qtys['QTY_CUP_KOPI'] ?? 0);
+            $cPtt = (int) ($qtys['QTY_PTT'] ?? 0);
             $totCups = $c12 + $c22 + $c16 + $cKurma + $cKopi + $cPtt;
 
             $liniSummary['amk_murni'] += $nomAmk;
@@ -449,7 +498,7 @@ class AdminController extends Controller
             $liniSummary['total_omzet'] += $totOmzet;
             $liniSummary['total_cups'] += $totCups;
 
-            if (!isset($dailyTrendMap[$tgl])) {
+            if (! isset($dailyTrendMap[$tgl])) {
                 $dailyTrendMap[$tgl] = [
                     'tanggal' => $tgl,
                     'amk_murni' => 0,
@@ -485,26 +534,26 @@ class AdminController extends Controller
             // Finance & Cost Audit
             if (isset($financeByOutlet[$stId])) {
                 $financeByOutlet[$stId]['total_omzet'] += $totOmzet;
-                $financeByOutlet[$stId]['qris'] += (int)$rep->nominal_qris;
-                $financeByOutlet[$stId]['tunai_kotor'] += (int)$rep->nominal_tunai;
-                $financeByOutlet[$stId]['total_biaya'] += (int)$rep->total_biaya;
-                $financeByOutlet[$stId]['sisa_setoran_tunai'] += (int)$rep->sisa_setoran_tunai;
+                $financeByOutlet[$stId]['qris'] += (int) $rep->nominal_qris;
+                $financeByOutlet[$stId]['tunai_kotor'] += (int) $rep->nominal_tunai;
+                $financeByOutlet[$stId]['total_biaya'] += (int) $rep->total_biaya;
+                $financeByOutlet[$stId]['sisa_setoran_tunai'] += (int) $rep->sisa_setoran_tunai;
 
-                $dayRatio = $totOmzet > 0 ? round(((int)$rep->total_biaya / $totOmzet) * 100, 2) : 0;
+                $dayRatio = $totOmzet > 0 ? round(((int) $rep->total_biaya / $totOmzet) * 100, 2) : 0;
                 $biayaItems = $rep->biaya_harian ?? [];
                 foreach ($biayaItems as $bItem) {
-                    if (!empty($bItem['nominal']) && (int)$bItem['nominal'] > 0) {
+                    if (! empty($bItem['nominal']) && (int) $bItem['nominal'] > 0) {
                         $financeByOutlet[$stId]['biaya_rincian'][] = [
                             'tanggal' => $tgl,
                             'keterangan' => $bItem['keterangan'] ?? 'Biaya',
-                            'nominal' => (int)$bItem['nominal'],
+                            'nominal' => (int) $bItem['nominal'],
                         ];
                     }
                 }
                 if ($dayRatio > 3.0) {
                     $financeByOutlet[$stId]['high_cost_days'][] = [
                         'tanggal' => $tgl,
-                        'total_biaya' => (int)$rep->total_biaya,
+                        'total_biaya' => (int) $rep->total_biaya,
                         'total_omzet' => $totOmzet,
                         'ratio_pct' => $dayRatio,
                         'rincian' => $biayaItems,
@@ -512,7 +561,8 @@ class AdminController extends Controller
                 }
             }
 
-            if (!empty($rep->qris_proof_base64)) {
+            $hasProof = ! empty($rep->qris_proof_path) || ! empty($rep->qris_proof_base64);
+            if ($hasProof) {
                 $stObj = $outletsById->get($stId);
                 $qrisProofsList[] = [
                     'report_id' => $rep->id,
@@ -520,24 +570,25 @@ class AdminController extends Controller
                     'stand_id' => $stId,
                     'kode_stand' => $stObj ? $stObj->kode_stand : '-',
                     'nama_stand' => $stObj ? $stObj->nama_stand : '-',
-                    'nominal_qris' => (int)$rep->nominal_qris,
-                    'qris_proof_base64' => $rep->qris_proof_base64,
+                    'nominal_qris' => (int) $rep->nominal_qris,
+                    'has_qris_proof' => true,
+                    'qris_proof_url' => url('/api/qris-proof/'.$rep->id),
                 ];
             }
 
             // People analytics from spg_list
             $stCode = $outletsById->get($stId)?->kode_stand ?? '-';
             foreach (($rep->spg_list ?? []) as $rawSpg) {
-                $spgId = is_numeric($rawSpg) ? (int)$rawSpg : null;
-                if (!$spgId || !isset($spgStats[$spgId])) {
+                $spgId = is_numeric($rawSpg) ? (int) $rawSpg : null;
+                if (! $spgId || ! isset($spgStats[$spgId])) {
                     // Fallback if name stored or dynamic SPG
-                    $key = 'raw_' . $rawSpg;
-                    if (!isset($spgStats[$key])) {
+                    $key = 'raw_'.$rawSpg;
+                    if (! isset($spgStats[$key])) {
                         $spgStats[$key] = [
                             'spg_id' => $rawSpg,
-                            'id_spg' => (string)$rawSpg,
-                            'name' => is_numeric($rawSpg) ? ("SPG #" . $rawSpg) : (string)$rawSpg,
-                            'username' => (string)$rawSpg,
+                            'id_spg' => (string) $rawSpg,
+                            'name' => is_numeric($rawSpg) ? ('SPG #'.$rawSpg) : (string) $rawSpg,
+                            'username' => (string) $rawSpg,
                             'days_worked' => [],
                             'outlets_guarded' => [],
                             'total_omzet_handled' => 0,
@@ -554,7 +605,7 @@ class AdminController extends Controller
         }
 
         foreach ($outletArpcMap as &$oArpc) {
-            $oArpc['arpc'] = $oArpc['total_cups'] > 0 ? (int)round($oArpc['total_omzet'] / $oArpc['total_cups']) : 0;
+            $oArpc['arpc'] = $oArpc['total_cups'] > 0 ? (int) round($oArpc['total_omzet'] / $oArpc['total_cups']) : 0;
         }
         unset($oArpc);
 
@@ -580,7 +631,7 @@ class AdminController extends Controller
                 'total_off' => $offCount,
                 'outlets_list' => array_keys($spgRow['outlets_guarded']),
                 'total_omzet' => $spgRow['total_omzet_handled'],
-                'avg_omzet_per_shift' => $shifts > 0 ? (int)round($spgRow['total_omzet_handled'] / $shifts) : 0,
+                'avg_omzet_per_shift' => $shifts > 0 ? (int) round($spgRow['total_omzet_handled'] / $shifts) : 0,
             ];
         }
 
@@ -610,15 +661,15 @@ class AdminController extends Controller
             $stName = $stObj ? $stObj->nama_stand : '-';
 
             foreach (($sale->items_sold ?? []) as $it) {
-                $mId = (int)($it['menu_id'] ?? $it['menu2_item_id'] ?? 0);
-                $qty = (int)($it['qty'] ?? 0);
-                $sub = (int)($it['subtotal'] ?? ($qty * (int)($it['harga'] ?? 0)));
+                $mId = (int) ($it['menu_id'] ?? $it['menu2_item_id'] ?? 0);
+                $qty = (int) ($it['qty'] ?? 0);
+                $sub = (int) ($it['subtotal'] ?? ($qty * (int) ($it['harga'] ?? 0)));
                 $mName = $it['nama_item'] ?? $it['name'] ?? ($allMenus->get($mId)?->name ?? "Menu #{$mId}");
 
                 if (isset($menuRankingMap[$mId])) {
                     $menuRankingMap[$mId]['qty'] += $qty;
                     $menuRankingMap[$mId]['omzet'] += $sub;
-                    if (!isset($menuRankingMap[$mId]['by_outlet_map'][$stId])) {
+                    if (! isset($menuRankingMap[$mId]['by_outlet_map'][$stId])) {
                         $menuRankingMap[$mId]['by_outlet_map'][$stId] = [
                             'stand_id' => $stId,
                             'kode_stand' => $stCode,
@@ -630,7 +681,7 @@ class AdminController extends Controller
                     $menuRankingMap[$mId]['by_outlet_map'][$stId]['qty'] += $qty;
                     $menuRankingMap[$mId]['by_outlet_map'][$stId]['omzet'] += $sub;
                 }
-                if (!isset($productOutletAgg[$stId][$mId])) {
+                if (! isset($productOutletAgg[$stId][$mId])) {
                     $productOutletAgg[$stId][$mId] = [
                         'menu_id' => $mId,
                         'name' => $mName,
@@ -643,14 +694,14 @@ class AdminController extends Controller
             }
 
             foreach (($sale->unregistered_items ?? []) as $unreg) {
-                $nom = (int)($unreg['nominal'] ?? 0);
-                if ($nom > 0 || !empty($unreg['keterangan'])) {
+                $nom = (int) ($unreg['nominal'] ?? 0);
+                if ($nom > 0 || ! empty($unreg['keterangan'])) {
                     $unregisteredByOutlet[] = [
                         'tanggal' => $sale->tanggal,
                         'stand_id' => $stId,
                         'kode_stand' => $stCode,
                         'keterangan' => $unreg['keterangan'] ?? 'Tanpa Keterangan',
-                        'qty' => (int)($unreg['qty'] ?? 1),
+                        'qty' => (int) ($unreg['qty'] ?? 1),
                         'nominal' => $nom,
                     ];
                 }
@@ -697,7 +748,7 @@ class AdminController extends Controller
         foreach ($m3List as $inv) {
             $stId = $inv->stand_id;
             foreach (($inv->inventory_items ?? []) as $item) {
-                $rusak = (float)($item['barang_rusak'] ?? 0);
+                $rusak = (float) ($item['barang_rusak'] ?? 0);
                 if ($rusak > 0) {
                     $bName = $item['nama_bahan_baku'] ?? $item['kode_bahan'] ?? 'Bahan';
                     $sat = $item['satuan'] ?? '';
@@ -711,7 +762,7 @@ class AdminController extends Controller
                         ];
                     }
                     $code = $item['kode_bahan'] ?? $bName;
-                    if (!isset($rusakByIngredient[$code])) {
+                    if (! isset($rusakByIngredient[$code])) {
                         $rusakByIngredient[$code] = [
                             'kode_bahan' => $code,
                             'nama_bahan' => $bName,
@@ -761,8 +812,8 @@ class AdminController extends Controller
                 'nama_stand' => $st->nama_stand,
                 'wilayah' => $st->wilayah_laporan,
                 'blok_wa' => $st->blok_wa,
-                'punya_amkopi' => (bool)$st->punya_amkopi,
-                'is_premium' => (bool)$st->is_premium,
+                'punya_amkopi' => (bool) $st->punya_amkopi,
+                'is_premium' => (bool) $st->is_premium,
                 'days' => $daysMap,
                 'totals' => [
                     'omzet_total' => 0,
@@ -814,30 +865,32 @@ class AdminController extends Controller
 
         foreach ($m1MonthList as $rep) {
             $stId = $rep->stand_id;
-            $dayNum = (int)Carbon::parse($rep->tanggal)->day;
-            if ($dayNum < 1 || $dayNum > 31) continue;
+            $dayNum = (int) Carbon::parse($rep->tanggal)->day;
+            if ($dayNum < 1 || $dayNum > 31) {
+                continue;
+            }
 
             $noms = $rep->nominal_per_kategori ?? [];
             $qtys = $rep->qty_per_item ?? [];
             $tambahan = $rep->penjualan_tambahan ?? [];
 
-            $nomAmk = (int)($noms['NOM_AMK'] ?? 0);
-            $nomKopi = (int)($noms['NOM_AMKOPI'] ?? 0);
-            $nomKurma = (int)($noms['NOM_KURMA'] ?? 0);
-            $nomPtt = (int)($noms['NOM_PTT'] ?? 0);
-            $nomMineral = (int)($noms['NOM_KEMASAN'] ?? $noms['NOM_MINERAL'] ?? 0);
+            $nomAmk = (int) ($noms['NOM_AMK'] ?? 0);
+            $nomKopi = (int) ($noms['NOM_AMKOPI'] ?? 0);
+            $nomKurma = (int) ($noms['NOM_KURMA'] ?? 0);
+            $nomPtt = (int) ($noms['NOM_PTT'] ?? 0);
+            $nomMineral = (int) ($noms['NOM_KEMASAN'] ?? $noms['NOM_MINERAL'] ?? 0);
             $nomLain = 0;
             foreach ($tambahan as $t) {
-                $nomLain += (int)($t['nominal'] ?? 0);
+                $nomLain += (int) ($t['nominal'] ?? 0);
             }
-            $totOmzet = (int)$rep->total_semua_penjualan;
+            $totOmzet = (int) $rep->total_semua_penjualan;
 
-            $c12 = (int)($qtys['QTY_CUP_12'] ?? 0);
-            $c22 = (int)($qtys['QTY_CUP_22'] ?? 0);
-            $c16 = (int)($qtys['QTY_CUP_16'] ?? 0);
-            $cKurma = (int)($qtys['QTY_CUP_KURMA'] ?? 0);
-            $cKopi = (int)($qtys['QTY_CUP_KOPI'] ?? 0);
-            $cPtt = (int)($qtys['QTY_PTT'] ?? 0);
+            $c12 = (int) ($qtys['QTY_CUP_12'] ?? 0);
+            $c22 = (int) ($qtys['QTY_CUP_22'] ?? 0);
+            $c16 = (int) ($qtys['QTY_CUP_16'] ?? 0);
+            $cKurma = (int) ($qtys['QTY_CUP_KURMA'] ?? 0);
+            $cKopi = (int) ($qtys['QTY_CUP_KOPI'] ?? 0);
+            $cPtt = (int) ($qtys['QTY_PTT'] ?? 0);
             $totCups = $c12 + $c22 + $c16 + $cKurma + $cKopi + $cPtt;
 
             if (isset($pivotOutlets[$stId])) {
@@ -856,10 +909,10 @@ class AdminController extends Controller
                     'cup_kurma' => $cKurma,
                     'cup_ptt' => $cPtt,
                     'total_cups' => $totCups,
-                    'qris' => (int)$rep->nominal_qris,
-                    'tunai_kotor' => (int)$rep->nominal_tunai,
-                    'sisa_setoran_tunai' => (int)$rep->sisa_setoran_tunai,
-                    'total_biaya' => (int)$rep->total_biaya,
+                    'qris' => (int) $rep->nominal_qris,
+                    'tunai_kotor' => (int) $rep->nominal_tunai,
+                    'sisa_setoran_tunai' => (int) $rep->sisa_setoran_tunai,
+                    'total_biaya' => (int) $rep->total_biaya,
                     'biaya_details' => $rep->biaya_harian ?? [],
                 ];
 
@@ -877,10 +930,10 @@ class AdminController extends Controller
                 $pivotOutlets[$stId]['totals']['cup_kurma'] += $cKurma;
                 $pivotOutlets[$stId]['totals']['cup_ptt'] += $cPtt;
                 $pivotOutlets[$stId]['totals']['total_cups'] += $totCups;
-                $pivotOutlets[$stId]['totals']['qris'] += (int)$rep->nominal_qris;
-                $pivotOutlets[$stId]['totals']['tunai_kotor'] += (int)$rep->nominal_tunai;
-                $pivotOutlets[$stId]['totals']['sisa_setoran_tunai'] += (int)$rep->sisa_setoran_tunai;
-                $pivotOutlets[$stId]['totals']['total_biaya'] += (int)$rep->total_biaya;
+                $pivotOutlets[$stId]['totals']['qris'] += (int) $rep->nominal_qris;
+                $pivotOutlets[$stId]['totals']['tunai_kotor'] += (int) $rep->nominal_tunai;
+                $pivotOutlets[$stId]['totals']['sisa_setoran_tunai'] += (int) $rep->sisa_setoran_tunai;
+                $pivotOutlets[$stId]['totals']['total_biaya'] += (int) $rep->total_biaya;
                 if ($totOmzet > 0) {
                     $pivotOutlets[$stId]['totals']['active_days'] += 1;
                 }
@@ -889,19 +942,19 @@ class AdminController extends Controller
             // Populate SPG Calendar Matrix
             $stCode = $outletsById->get($stId)?->kode_stand ?? '-';
             foreach (($rep->spg_list ?? []) as $rawSpg) {
-                $spgKey = is_numeric($rawSpg) ? (int)$rawSpg : null;
-                if (!$spgKey || !isset($pivotSpg[$spgKey])) {
-                    $dynKey = 'raw_' . $rawSpg;
-                    if (!isset($pivotSpg[$dynKey])) {
+                $spgKey = is_numeric($rawSpg) ? (int) $rawSpg : null;
+                if (! $spgKey || ! isset($pivotSpg[$spgKey])) {
+                    $dynKey = 'raw_'.$rawSpg;
+                    if (! isset($pivotSpg[$dynKey])) {
                         $sDays = [];
                         for ($d = 1; $d <= 31; $d++) {
                             $sDays[$d] = ['stands' => [], 'stand_code' => '', 'omzet' => 0];
                         }
                         $pivotSpg[$dynKey] = [
                             'spg_id' => $rawSpg,
-                            'id_spg' => (string)$rawSpg,
-                            'name' => is_numeric($rawSpg) ? ("SPG #" . $rawSpg) : (string)$rawSpg,
-                            'username' => (string)$rawSpg,
+                            'id_spg' => (string) $rawSpg,
+                            'name' => is_numeric($rawSpg) ? ('SPG #'.$rawSpg) : (string) $rawSpg,
+                            'username' => (string) $rawSpg,
                             'days' => $sDays,
                             'total_masuk' => 0,
                             'total_off' => $daysInMonth,
@@ -911,7 +964,7 @@ class AdminController extends Controller
                     }
                     $spgKey = $dynKey;
                 }
-                if (!in_array($stCode, $pivotSpg[$spgKey]['days'][$dayNum]['stands'], true)) {
+                if (! in_array($stCode, $pivotSpg[$spgKey]['days'][$dayNum]['stands'], true)) {
                     $pivotSpg[$spgKey]['days'][$dayNum]['stands'][] = $stCode;
                 }
                 $pivotSpg[$spgKey]['days'][$dayNum]['stand_code'] = implode('/', $pivotSpg[$spgKey]['days'][$dayNum]['stands']);
@@ -923,15 +976,15 @@ class AdminController extends Controller
             $masuk = 0;
             $totOmz = 0;
             for ($d = 1; $d <= $daysInMonth; $d++) {
-                if (!empty($sRow['days'][$d]['stand_code'])) {
+                if (! empty($sRow['days'][$d]['stand_code'])) {
                     $masuk++;
-                    $totOmz += (int)$sRow['days'][$d]['omzet'];
+                    $totOmz += (int) $sRow['days'][$d]['omzet'];
                 }
             }
             $sRow['total_masuk'] = $masuk;
             $sRow['total_off'] = max(0, $daysInMonth - $masuk);
             $sRow['total_omzet'] = $totOmz;
-            $sRow['avg_per_shift'] = $masuk > 0 ? (int)round($totOmz / $masuk) : 0;
+            $sRow['avg_per_shift'] = $masuk > 0 ? (int) round($totOmz / $masuk) : 0;
         }
         unset($sRow);
 
@@ -946,7 +999,7 @@ class AdminController extends Controller
                 'lini_omzet' => [
                     'summary' => $liniSummary,
                     'arpc_global' => $liniSummary['total_cups'] > 0
-                        ? (int)round($liniSummary['total_omzet'] / $liniSummary['total_cups'])
+                        ? (int) round($liniSummary['total_omzet'] / $liniSummary['total_cups'])
                         : 0,
                     'daily_trend' => array_values($dailyTrendMap),
                     'per_outlet' => array_values($outletArpcMap),
@@ -974,4 +1027,3 @@ class AdminController extends Controller
         ]);
     }
 }
-

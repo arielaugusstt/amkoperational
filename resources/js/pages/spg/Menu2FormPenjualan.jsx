@@ -7,6 +7,7 @@ import CurrencyInput from '../../components/CurrencyInput';
 import NotificationBanner from '../../components/NotificationBanner';
 import { useLocalStoragePersistence } from '../../hooks/useLocalStoragePersistence';
 import { formatRupiah, parseRupiah, formatDateIndo } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function Menu2FormPenjualan({
     stands = [],
@@ -45,7 +46,7 @@ export default function Menu2FormPenjualan({
         if (!selectedStand?.id || !tanggal) return;
 
         setLoadingGatekeeper(true);
-        fetch(`/api/menu2/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
+        apiFetch(`/api/menu2/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
             .then(res => res.json())
             .then(data => {
                 setMenu1Status({
@@ -227,14 +228,8 @@ export default function Menu2FormPenjualan({
 
         setIsSubmitting(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/menu2/submit', {
+            const res = await apiFetch('/api/menu2/submit', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     stand_id: selectedStand.id,
                     tanggal: tanggal,

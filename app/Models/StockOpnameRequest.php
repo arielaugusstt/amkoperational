@@ -7,7 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 class StockOpnameRequest extends Model
 {
     protected $table = 'stock_opname_requests';
-    protected $guarded = [];
+
+    protected $fillable = [
+        'stand_id',
+        'tanggal',
+        'opname_items',
+        'status',
+        'catatan_spg',
+        'catatan_superadmin',
+        'requested_by',
+        'approved_by',
+        'approved_at',
+    ];
 
     protected function casts(): array
     {
@@ -32,4 +43,3 @@ class StockOpnameRequest extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 }
-

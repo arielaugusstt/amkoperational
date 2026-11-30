@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
 import { exportOmsExcel, exportPresExcel, exportActivePivotExcel } from '../../utils/biExcelExporter';
+import apiFetch from '../../utils/apiFetch';
 
 export default function BiPivotCenter({ stands = [], tanggal }) {
     const initialMonth = (tanggal || new Date().toISOString().slice(0, 10)).slice(0, 7);
@@ -56,7 +57,7 @@ export default function BiPivotCenter({ stands = [], tanggal }) {
                 end_date: endDate,
                 stand_id: selectedStandId,
             });
-            const res = await fetch(`/api/admin/bi-analytics?${params.toString()}`);
+            const res = await apiFetch(`/api/admin/bi-analytics?${params.toString()}`);
             const data = await res.json();
             setBiData(data);
         } catch (err) {
@@ -1260,7 +1261,7 @@ export default function BiPivotCenter({ stands = [], tanggal }) {
                         </div>
                         <div className="rounded-2xl overflow-hidden bg-slate-950 max-h-[70vh] flex items-center justify-center">
                             <img
-                                src={previewProof.qris_proof_base64}
+                                src={previewProof.qris_proof_url || previewProof.qris_proof_base64}
                                 alt="Bukti QRIS"
                                 className="max-h-[68vh] w-auto object-contain"
                             />

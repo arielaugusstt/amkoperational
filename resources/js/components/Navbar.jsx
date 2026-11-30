@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import apiFetch from '../utils/apiFetch';
 import { Coffee, LogOut, LayoutDashboard, FileText, FlaskConical, CheckSquare, Database, KeyRound, X, BarChart3 } from 'lucide-react';
 
 export default function Navbar({ user, onLogout, activeTab, setActiveTab }) {
@@ -26,14 +27,8 @@ export default function Navbar({ user, onLogout, activeTab, setActiveTab }) {
 
         setSavingPwd(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/admin/change-password', {
+            const res = await apiFetch('/api/admin/change-password', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     current_password: currentPassword,
                     new_password: newPassword,

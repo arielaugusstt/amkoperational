@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckSquare, Check, X, Clock, Store, Calendar, User, RefreshCw } from 'lucide-react';
 import { formatDateIndo } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function StockOpnameApproval() {
     const [opnameList, setOpnameList] = useState([]);
@@ -12,7 +13,7 @@ export default function StockOpnameApproval() {
     const fetchOpname = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/admin/stock-opname?status=${filterStatus}`);
+            const res = await apiFetch(`/api/admin/stock-opname?status=${filterStatus}`);
             const data = await res.json();
             setOpnameList(data.data || []);
         } catch (e) {
@@ -30,14 +31,8 @@ export default function StockOpnameApproval() {
         setProcessingId(id);
         setMessage('');
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch(`/api/admin/stock-opname/${id}/approve`, {
+            const res = await apiFetch(`/api/admin/stock-opname/${id}/approve`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({ catatan_superadmin: 'Disetujui oleh Superadmin' }),
             });
             const data = await res.json();
@@ -56,14 +51,8 @@ export default function StockOpnameApproval() {
         setProcessingId(id);
         setMessage('');
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch(`/api/admin/stock-opname/${id}/reject`, {
+            const res = await apiFetch(`/api/admin/stock-opname/${id}/reject`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({ catatan_superadmin: 'Ditolak oleh Superadmin' }),
             });
             const data = await res.json();

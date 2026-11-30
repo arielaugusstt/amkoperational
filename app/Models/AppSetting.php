@@ -7,6 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class AppSetting extends Model
 {
     protected $table = 'app_settings';
-    protected $guarded = [];
-}
 
+    protected $fillable = ['setting_key', 'setting_value'];
+}

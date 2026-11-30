@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Copy, Check, Calendar, RefreshCw } from 'lucide-react';
 import { formatDateIndo } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function GeneratorWA({ tanggal, setTanggal }) {
     const [waText, setWaText] = useState('');
@@ -10,7 +11,7 @@ export default function GeneratorWA({ tanggal, setTanggal }) {
     const fetchWaText = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/admin/wa-text?tanggal=${tanggal}`);
+            const res = await apiFetch(`/api/admin/wa-text?tanggal=${tanggal}`);
             const data = await res.json();
             setWaText(data.text || '');
         } catch (e) {

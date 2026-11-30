@@ -8,6 +8,7 @@ import NotificationBanner from '../../components/NotificationBanner';
 import { useLocalStoragePersistence } from '../../hooks/useLocalStoragePersistence';
 import { formatRupiah, parseRupiah, formatDateIndo } from '../../utils/formatters';
 import { compressImageFile } from '../../utils/imageCompressor';
+import apiFetch from '../../utils/apiFetch';
 
 export default function Menu1LaporanHarian({
     stands = [],
@@ -66,7 +67,7 @@ export default function Menu1LaporanHarian({
     useEffect(() => {
         if (!selectedStand?.id || !tanggal) return;
 
-        fetch(`/api/menu1/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
+        apiFetch(`/api/menu1/get?stand_id=${selectedStand.id}&tanggal=${tanggal}`)
             .then(res => res.json())
             .then(data => {
                 if (data && data.data && !restoredBanner) {
@@ -79,6 +80,7 @@ export default function Menu1LaporanHarian({
                         nominal_tunai: rep.nominal_tunai || 0,
                         biaya_harian: rep.biaya_harian && rep.biaya_harian.length > 0 ? rep.biaya_harian : initialFormState.biaya_harian,
                         qris_proof_base64: rep.qris_proof_base64 || null,
+                        qris_proof_url: rep.qris_proof_url || null,
                         qty_per_item: rep.qty_per_item || initialFormState.qty_per_item,
                     });
                 }
@@ -205,14 +207,8 @@ export default function Menu1LaporanHarian({
 
         setIsSubmitting(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/menu1/submit', {
+            const res = await apiFetch('/api/menu1/submit', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     stand_id: selectedStand.id,
                     tanggal: tanggal,
@@ -583,16 +579,16 @@ export default function Menu1LaporanHarian({
                         7. Bukti Settlement QRIS
                     </h4>
 
-                    {formData.qris_proof_base64 ? (
+                    {formData.qris_proof_base64 || formData.qris_proof_url ? (
                         <div className="relative rounded-2xl overflow-hidden border border-slate-200">
                             <img
-                                src={formData.qris_proof_base64}
+                                src={formData.qris_proof_base64 || formData.qris_proof_url}
                                 alt="Settlement QRIS"
                                 className="w-full max-h-60 object-contain bg-slate-900"
                             />
                             <button
                                 type="button"
-                                onClick={() => setFormData(prev => ({ ...prev, qris_proof_base64: null }))}
+                                onClick={() => setFormData(prev => ({ ...prev, qris_proof_base64: null, qris_proof_url: null }))}
                                 className="absolute top-2 right-2 rounded-xl bg-rose-600/90 p-2 text-white shadow-md hover:bg-rose-700"
                             >
                                 <X className="h-4 w-4" />

@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class StandIngredientStock extends Model
 {
     protected $table = 'stand_ingredient_stocks';
-    protected $guarded = [];
+
+    protected $fillable = ['stand_id', 'ingredient_id', 'current_stock', 'last_opname_at'];
 
     protected function casts(): array
     {
@@ -17,4 +18,3 @@ class StandIngredientStock extends Model
         ];
     }
 }
-

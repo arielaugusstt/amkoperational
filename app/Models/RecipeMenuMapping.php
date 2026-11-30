@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class RecipeMenuMapping extends Model
 {
     protected $table = 'recipe_menu_mappings';
-    protected $guarded = [];
+
+    protected $fillable = ['menu2_item_id', 'batch_id', 'takaran_ml_per_porsi', 'keterangan'];
 
     protected function casts(): array
     {
@@ -16,4 +17,3 @@ class RecipeMenuMapping extends Model
         ];
     }
 }
-

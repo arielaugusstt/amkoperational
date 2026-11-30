@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
     Download, Upload, Plus, Edit2, Trash2, X,
-    FileSpreadsheet, Store, Coffee, Boxes, RefreshCw, AlertTriangle, Database
+    FileSpreadsheet, Store, Coffee, Boxes, RefreshCw, AlertTriangle, Database, KeyRound
 } from 'lucide-react';
 import {
     downloadTemplate1, downloadTemplate2, downloadTemplate3,
     downloadTemplate4, parseExcelFile
 } from '../../utils/excelEngine';
 import { formatRupiah } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function MasterDataExcel() {
     const [activeTab, setActiveTab] = useState('menu2'); // menu2, ingredients, resep, stands, spg
@@ -41,7 +42,7 @@ export default function MasterDataExcel() {
     const fetchMaster = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/master-data');
+            const res = await apiFetch('/api/master-data');
             const data = await res.json();
             setMasterData(data);
         } catch (e) {
@@ -70,13 +71,8 @@ export default function MasterDataExcel() {
         setMessage('');
         setError('');
         try {
-            const res = await fetch('/api/master-data/seed-defaults', {
+            const res = await apiFetch('/api/master-data/seed-defaults', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken(),
-                },
             });
             const data = await res.json();
             if (data.success) {
@@ -119,18 +115,20 @@ export default function MasterDataExcel() {
         setMessage('');
         setError('');
 
+        let confirmPassword = '';
+        if (importModal.mode === 'replace') {
+            confirmPassword = window.prompt('PERINGATAN: Mode Replace akan menimpa data master yang ada. Masukkan password Superadmin untuk konfirmasi:') || '';
+            if (!confirmPassword) return;
+        }
+
         try {
-            const res = await fetch('/api/master-data/import', {
+            const res = await apiFetch('/api/master-data/import', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken(),
-                },
                 body: JSON.stringify({
                     template_type: importModal.templateType,
                     import_mode: importModal.mode,
                     payload: importModal.filePayload,
+                    confirm_password: confirmPassword,
                 }),
             });
 
@@ -155,9 +153,8 @@ export default function MasterDataExcel() {
         setMessage('');
         setError('');
         try {
-            const res = await fetch(url, {
+            const res = await apiFetch(url, {
                 method: 'DELETE',
-                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
             });
             const data = await res.json();
             if (data.success) {
@@ -174,14 +171,20 @@ export default function MasterDataExcel() {
     };
 
     const handleResetOperational = async () => {
+        const adminPwd = window.prompt('Konfirmasi: Masukkan password Superadmin untuk membersihkan seluruh data transaksi operasional:') || '';
+        if (!adminPwd) return;
+
         setResetting(true);
         setMessage('');
         setError('');
         try {
-            const res = await fetch('/api/admin/delete-operational-data', {
+            const res = await apiFetch('/api/admin/delete-operational-data', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-                body: JSON.stringify({ scope: 'all' }),
+                body: JSON.stringify({
+                    scope: 'all',
+                    confirm_password: adminPwd,
+                    confirm_text: 'HAPUS SEMUA',
+                }),
             });
             const data = await res.json();
             if (data.success) {
@@ -195,6 +198,42 @@ export default function MasterDataExcel() {
             setError('Terjadi kesalahan: ' + err.message);
         } finally {
             setResetting(false);
+        }
+    };
+
+    const handleResetSpgPin = async (user) => {
+        const newPin = window.prompt(`Masukkan PIN baru untuk ${user.name} (@${user.username}) [minimal 4 digit/karakter]:`);
+        if (!newPin) return;
+        if (newPin.trim().length < 4) {
+            alert('PIN baru minimal 4 digit.');
+            return;
+        }
+
+        setLoading(true);
+        setMessage('');
+        setError('');
+        try {
+            const res = await apiFetch(`/api/master-data/spg/${user.id}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: user.name,
+                    username: user.username,
+                    id_spg: user.id_spg,
+                    pin: newPin.trim(),
+                    status_aktif: user.status_aktif,
+                }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                setMessage(`PIN untuk ${user.name} berhasil diperbarui.`);
+                fetchMaster();
+            } else {
+                setError(data.message || 'Gagal reset PIN.');
+            }
+        } catch (err) {
+            setError('Gagal reset PIN: ' + err.message);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -220,9 +259,8 @@ export default function MasterDataExcel() {
         setMessage('');
         setError('');
         try {
-            const res = await fetch(url, {
+            const res = await apiFetch(url, {
                 method,
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
                 body: JSON.stringify(formData),
             });
             const data = await res.json();
@@ -844,7 +882,7 @@ export default function MasterDataExcel() {
                                 isOpen: true,
                                 entityType: 'spg',
                                 mode: 'create',
-                                formData: { id_spg: `SPG${spgList.length + 1}`, name: '', username: '', pin_plain: '1234', status_aktif: true }
+                                formData: { id_spg: `SPG${spgList.length + 1}`, name: '', username: '', pin: '1234', status_aktif: true }
                             })}
                             className="flex items-center space-x-1 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
                         >
@@ -860,7 +898,7 @@ export default function MasterDataExcel() {
                                     <th className="px-4 py-3.5">ID SPG</th>
                                     <th className="px-4 py-3.5">Nama</th>
                                     <th className="px-4 py-3.5">Username</th>
-                                    <th className="px-4 py-3.5">PIN</th>
+                                    <th className="px-4 py-3.5">Keamanan PIN</th>
                                     <th className="px-4 py-3.5 text-center">Aksi</th>
                                 </tr>
                             </thead>
@@ -870,10 +908,23 @@ export default function MasterDataExcel() {
                                         <td className="px-4 py-3 font-mono font-bold">{u.id_spg}</td>
                                         <td className="px-4 py-3 font-bold">{u.name}</td>
                                         <td className="px-4 py-3 font-mono">@{u.username}</td>
-                                        <td className="px-4 py-3 font-mono">{u.pin_plain}</td>
-                                        <td className="px-4 py-3 text-center">
+                                        <td className="px-4 py-3">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                ● Terenkripsi Hash
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3 text-center space-x-1">
                                             <button
-                                                onClick={() => setModalConfig({ isOpen: true, entityType: 'spg', mode: 'edit', formData: { ...u } })}
+                                                type="button"
+                                                onClick={() => handleResetSpgPin(u)}
+                                                title="Reset PIN SPG"
+                                                className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                                            >
+                                                <KeyRound className="h-3 w-3" />
+                                                <span>Reset PIN</span>
+                                            </button>
+                                            <button
+                                                onClick={() => setModalConfig({ isOpen: true, entityType: 'spg', mode: 'edit', formData: { ...u, pin: '' } })}
                                                 className="p-1.5 text-slate-600 hover:text-amber-700"
                                             >
                                                 <Edit2 className="h-3.5 w-3.5" />
@@ -1353,9 +1404,9 @@ export default function MasterDataExcel() {
                                         <label className="font-bold block mb-1">Username</label>
                                         <input type="text" required value={modalConfig.formData.username || ''} onChange={e => setModalConfig({ ...modalConfig, formData: { ...modalConfig.formData, username: e.target.value } })} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" />
                                     </div>
-                                    <div>
-                                        <label className="font-bold block mb-1">PIN / Password</label>
-                                        <input type="text" value={modalConfig.formData.pin_plain || ''} onChange={e => setModalConfig({ ...modalConfig, formData: { ...modalConfig.formData, pin_plain: e.target.value } })} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" />
+                                    <div className="col-span-2">
+                                        <label className="font-bold block mb-1">{modalConfig.mode === 'create' ? 'PIN / Password Awal (min. 4 digit)' : 'PIN Baru (Kosongkan bila tidak diubah)'}</label>
+                                        <input type="password" placeholder={modalConfig.mode === 'create' ? 'Contoh: 1234' : 'Biarkan kosong jika tetap'} value={modalConfig.formData.pin || ''} onChange={e => setModalConfig({ ...modalConfig, formData: { ...modalConfig.formData, pin: e.target.value } })} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" />
                                     </div>
                                 </div>
                             )}

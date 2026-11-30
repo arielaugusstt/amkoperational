@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import apiFetch from './utils/apiFetch';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
 import SpgDashboard from './pages/spg/SpgDashboard';
@@ -25,7 +26,7 @@ function App() {
 
     // Check existing auth session
     useEffect(() => {
-        fetch('/api/me')
+        apiFetch('/api/me')
             .then(res => res.json())
             .then(data => {
                 if (data.user) {
@@ -41,7 +42,7 @@ function App() {
     useEffect(() => {
         if (!user) return;
 
-        fetch('/api/initial-data')
+        apiFetch('/api/initial-data')
             .then(res => res.json())
             .then(data => {
                 setInitialData(data);
@@ -58,14 +59,9 @@ function App() {
     };
 
     const handleLogout = async () => {
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
         try {
-            await fetch('/api/logout', {
+            await apiFetch('/api/logout', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
             });
         } catch (e) {
             console.error(e);

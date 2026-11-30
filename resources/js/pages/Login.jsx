@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import apiFetch from "../utils/apiFetch";
 
 /* ---------- gaya tambahan (font + animasi latar) ---------- */
 const css = `
@@ -135,6 +136,7 @@ export default function LoginScreen({ onLogin, onLoginSuccess }) {
   const [phase, setPhase] = useState(reduce ? "main" : "splash");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -150,27 +152,21 @@ export default function LoginScreen({ onLogin, onLoginSuccess }) {
     setLoading(true);
     try {
       if (onLogin) {
-        await onLogin({ username, password });
+        await onLogin({ username, password, remember });
       } else {
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
-        const res = await fetch("/api/login", {
+        const res = await apiFetch("/api/login", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            "X-CSRF-TOKEN": csrfToken || "",
-          },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, remember }),
         });
         const data = await res.json();
         if (data.success && data.user) {
           onLoginSuccess?.(data.user);
         } else {
-          throw new Error(data.message || "Username atau password salah.");
+          throw new Error(data.message || "Username atau PIN salah.");
         }
       }
     } catch (err) {
-      setError(err?.message || "Username atau password salah.");
+      setError(err?.message || "Username atau PIN salah.");
     } finally {
       setLoading(false);
     }
@@ -238,6 +234,17 @@ export default function LoginScreen({ onLogin, onLoginSuccess }) {
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
+              <div className="flex items-center justify-between px-2 text-xs text-white/70">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    className="rounded border-white/20 bg-white/10 text-emerald-500 focus:ring-0"
+                  />
+                  <span>Ingat saya</span>
+                </label>
+              </div>
               {error && (
                 <p role="alert" className="font-ui text-center text-sm text-red-300">
                   {error}

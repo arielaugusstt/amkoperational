@@ -1,8 +1,8 @@
 <?php
 
-use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -11,13 +11,27 @@ return new class extends Migration
     {
         // If the database still has legacy tables (master_stands, menu2_items, master_ingredients)
         // or is missing the new 3-Layer BOM tables (outlets, menus, base_recipes), upgrade cleanly.
-        $needsSchemaUpgrade = !Schema::hasTable('outlets')
-            || !Schema::hasTable('menus')
-            || !Schema::hasTable('base_recipes')
+        $needsSchemaUpgrade = ! Schema::hasTable('outlets')
+            || ! Schema::hasTable('menus')
+            || ! Schema::hasTable('base_recipes')
             || Schema::hasTable('master_stands')
             || Schema::hasTable('menu2_items');
 
         if ($needsSchemaUpgrade) {
+            // Pengaman data transaksi: jangan pernah drop tabel yang sudah memiliki data transaksi operasional
+            if (Schema::hasTable('daily_reports_menu1') && DB::table('daily_reports_menu1')->exists()) {
+                throw new RuntimeException('Migration dibatalkan: Tabel daily_reports_menu1 berisi data transaksi dan tidak boleh di-drop secara otomatis.');
+            }
+            if (Schema::hasTable('daily_sales_menu2') && DB::table('daily_sales_menu2')->exists()) {
+                throw new RuntimeException('Migration dibatalkan: Tabel daily_sales_menu2 berisi data transaksi dan tidak boleh di-drop secara otomatis.');
+            }
+            if (Schema::hasTable('daily_inventories_menu3') && DB::table('daily_inventories_menu3')->exists()) {
+                throw new RuntimeException('Migration dibatalkan: Tabel daily_inventories_menu3 berisi data transaksi dan tidak boleh di-drop secara otomatis.');
+            }
+            if (Schema::hasTable('stock_opname_requests') && DB::table('stock_opname_requests')->exists()) {
+                throw new RuntimeException('Migration dibatalkan: Tabel stock_opname_requests berisi data transaksi dan tidak boleh di-drop secara otomatis.');
+            }
+
             Schema::disableForeignKeyConstraints();
 
             // Drop legacy tables & old operational tables referencing master_stands
@@ -133,7 +147,7 @@ return new class extends Migration
             });
 
             // 5. Operational tables referencing outlets & ingredients
-            if (!Schema::hasTable('menu1_nominal_configs')) {
+            if (! Schema::hasTable('menu1_nominal_configs')) {
                 Schema::create('menu1_nominal_configs', function (Blueprint $table) {
                     $table->id();
                     $table->string('kode_kategori', 80)->unique();
@@ -145,7 +159,7 @@ return new class extends Migration
                 });
             }
 
-            if (!Schema::hasTable('menu1_qty_configs')) {
+            if (! Schema::hasTable('menu1_qty_configs')) {
                 Schema::create('menu1_qty_configs', function (Blueprint $table) {
                     $table->id();
                     $table->string('kode_qty_menu1', 80)->unique();
@@ -228,7 +242,7 @@ return new class extends Migration
                 $table->timestamps();
             });
 
-            if (!Schema::hasTable('app_settings')) {
+            if (! Schema::hasTable('app_settings')) {
                 Schema::create('app_settings', function (Blueprint $table) {
                     $table->id();
                     $table->string('setting_key', 100)->unique();
@@ -236,11 +250,6 @@ return new class extends Migration
                     $table->timestamps();
                 });
             }
-        }
-
-        // Auto-seed all 19 Outlets, 28 Ingredients, 7 Base Recipes, and 54 Menus & Formulas if empty
-        if (!app()->runningUnitTests() && \App\Models\Menu::count() === 0) {
-            app(DatabaseSeeder::class)->run();
         }
     }
 

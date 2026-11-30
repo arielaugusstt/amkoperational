@@ -1,7 +1,38 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
-export function downloadTemplate1(stands = [], spgList = []) {
-    const wb = XLSX.utils.book_new();
+function triggerDownload(buffer, filename) {
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function addDataSheet(wb, sheetName, data) {
+    const ws = wb.addWorksheet(sheetName);
+    if (!data || data.length === 0) return ws;
+
+    const headers = Object.keys(data[0]);
+    ws.columns = headers.map(h => ({
+        header: h,
+        key: h,
+        width: Math.max(h.length + 4, 15),
+    }));
+
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true };
+    data.forEach(item => ws.addRow(item));
+    return ws;
+}
+
+export async function downloadTemplate1(stands = [], spgList = []) {
+    const wb = new ExcelJS.Workbook();
 
     // Sheet 1: Master_Stand
     const standData = stands.map(s => ({
@@ -17,33 +48,32 @@ export function downloadTemplate1(stands = [], spgList = []) {
         Tampilkan_PTT_WA: s.tampilkan_ptt_wa ? 'Ya' : 'Tidak',
         Status_Aktif: s.status_aktif ? 'Aktif' : 'Non-Aktif',
     }));
-    const ws1 = XLSX.utils.json_to_sheet(standData);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Master_Stand');
+    addDataSheet(wb, 'Master_Stand', standData);
 
-    // Sheet 2: Master_SPG
+    // Sheet 2: Master_SPG (Note: PIN is masked/defaulted for template, no raw plain PINs exposed)
     const spgData = (spgList && spgList.length > 0)
         ? spgList.map(u => ({
             ID_SPG: u.id_spg || '',
             Nama_SPG: u.name,
             Username_Login: u.username,
-            PIN_Default: u.pin_plain || '1234',
+            PIN_Baru_Default: '1234',
             Status_Aktif: u.status_aktif ? 'Aktif' : 'Non-Aktif',
         }))
         : [{
             ID_SPG: 'SPG-01',
             Nama_SPG: 'Contoh Nama SPG',
             Username_Login: 'spg1',
-            PIN_Default: '1234',
+            PIN_Baru_Default: '1234',
             Status_Aktif: 'Aktif',
         }];
-    const ws2 = XLSX.utils.json_to_sheet(spgData);
-    XLSX.utils.book_append_sheet(wb, ws2, 'Master_SPG');
+    addDataSheet(wb, 'Master_SPG', spgData);
 
-    XLSX.writeFile(wb, 'Template1_Master_Outlet_dan_SPG.xlsx');
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, 'Template1_Master_Outlet_dan_SPG.xlsx');
 }
 
-export function downloadTemplate2(nominals = [], qtys = []) {
-    const wb = XLSX.utils.book_new();
+export async function downloadTemplate2(nominals = [], qtys = []) {
+    const wb = new ExcelJS.Workbook();
 
     const nomData = nominals.map(n => ({
         Kode_Kategori: n.kode_kategori,
@@ -52,8 +82,7 @@ export function downloadTemplate2(nominals = [], qtys = []) {
         Urutan_Tampil: n.urutan,
         Status_Aktif: n.status_aktif ? 'Aktif' : 'Non-Aktif',
     }));
-    const ws1 = XLSX.utils.json_to_sheet(nomData);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Menu1_Kategori_Nominal');
+    addDataSheet(wb, 'Menu1_Kategori_Nominal', nomData);
 
     const qtyData = qtys.map(q => ({
         Kode_QTY_Menu1: q.kode_qty_menu1,
@@ -61,14 +90,14 @@ export function downloadTemplate2(nominals = [], qtys = []) {
         Urutan_Tampil: q.urutan,
         Status_Aktif: q.status_aktif ? 'Aktif' : 'Non-Aktif',
     }));
-    const ws2 = XLSX.utils.json_to_sheet(qtyData);
-    XLSX.utils.book_append_sheet(wb, ws2, 'Menu1_Item_QTY');
+    addDataSheet(wb, 'Menu1_Item_QTY', qtyData);
 
-    XLSX.writeFile(wb, 'Template2_Konfigurasi_Menu1.xlsx');
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, 'Template2_Konfigurasi_Menu1.xlsx');
 }
 
-export function downloadTemplate3(menu2Items = []) {
-    const wb = XLSX.utils.book_new();
+export async function downloadTemplate3(menu2Items = []) {
+    const wb = new ExcelJS.Workbook();
 
     const getTier = (item, tier) => {
         const found = (item.prices || []).find(p => p.price_tier === tier);
@@ -88,15 +117,15 @@ export function downloadTemplate3(menu2Items = []) {
         Status_Aktif: item.is_active ? 'Aktif' : 'Non-Aktif',
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Menu_4Tier_Harga');
-    XLSX.writeFile(wb, 'Template3_54_Menu_dan_4Tier_Harga.xlsx');
+    addDataSheet(wb, 'Menu_4Tier_Harga', rows);
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, 'Template3_54_Menu_dan_4Tier_Harga.xlsx');
 }
 
-export function downloadTemplate4(ingredients = [], baseRecipes = [], menu2Items = []) {
-    const wb = XLSX.utils.book_new();
+export async function downloadTemplate4(ingredients = [], baseRecipes = [], menu2Items = []) {
+    const wb = new ExcelJS.Workbook();
 
-    // Sheet 1: Master_Bahan_Baku (28 items)
+    // Sheet 1: Master_Bahan_Baku
     const ingRows = (ingredients || []).map(ing => ({
         Urutan: ing.display_order,
         Kode_Bahan: ing.code,
@@ -109,17 +138,15 @@ export function downloadTemplate4(ingredients = [], baseRecipes = [], menu2Items
         Massa_Jenis: ing.density_g_per_ml || '',
         Catatan: ing.notes || '',
     }));
-    const ws1 = XLSX.utils.json_to_sheet(ingRows);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Master_Bahan_Baku');
+    addDataSheet(wb, 'Master_Bahan_Baku', ingRows);
 
-    // Sheet 2: Base_Adonan (7 Base)
+    // Sheet 2: Base_Adonan
     const baseRows = (baseRecipes || []).map(b => ({
         Kode_Base: b.code,
         Nama_Base: b.name,
         Yield_ML: b.yield_ml,
     }));
-    const ws2 = XLSX.utils.json_to_sheet(baseRows);
-    XLSX.utils.book_append_sheet(wb, ws2, 'Base_Adonan');
+    addDataSheet(wb, 'Base_Adonan', baseRows);
 
     // Sheet 3: Komposisi_Base_Adonan
     const baseCompRows = [];
@@ -135,10 +162,9 @@ export function downloadTemplate4(ingredients = [], baseRecipes = [], menu2Items
             });
         });
     });
-    const ws3 = XLSX.utils.json_to_sheet(baseCompRows);
-    XLSX.utils.book_append_sheet(wb, ws3, 'Komposisi_Base_Adonan');
+    addDataSheet(wb, 'Komposisi_Base_Adonan', baseCompRows);
 
-    // Sheet 4: Formula_Resep_Menu (54 Menus BOM)
+    // Sheet 4: Formula_Resep_Menu
     const formulaRows = [];
     (menu2Items || []).forEach(m => {
         (m.recipe_items || []).forEach(ri => {
@@ -154,38 +180,62 @@ export function downloadTemplate4(ingredients = [], baseRecipes = [], menu2Items
             });
         });
     });
-    const ws4 = XLSX.utils.json_to_sheet(formulaRows);
-    XLSX.utils.book_append_sheet(wb, ws4, 'Formula_Resep_Menu');
+    addDataSheet(wb, 'Formula_Resep_Menu', formulaRows);
 
-    XLSX.writeFile(wb, 'Template4_28_Bahan_7_Base_dan_54_Formula_BOM.xlsx');
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, 'Template4_28_Bahan_7_Base_dan_54_Formula_BOM.xlsx');
 }
 
-export function parseExcelFile(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            try {
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const result = {};
+export async function parseExcelFile(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(arrayBuffer);
+    const result = {};
 
-                workbook.SheetNames.forEach(sheetName => {
-                    const ws = workbook.Sheets[sheetName];
-                    result[sheetName] = XLSX.utils.sheet_to_json(ws);
+    workbook.eachSheet((worksheet) => {
+        const sheetName = worksheet.name;
+        const rows = [];
+        let headers = [];
+
+        worksheet.eachRow((row, rowNumber) => {
+            const values = Array.isArray(row.values) ? row.values.slice(1) : [];
+            if (rowNumber === 1) {
+                headers = values.map(v => (v !== null && v !== undefined ? String(v).trim() : ''));
+            } else {
+                const rowObj = {};
+                let hasData = false;
+                headers.forEach((h, idx) => {
+                    if (h) {
+                        let val = values[idx];
+                        if (val && typeof val === 'object') {
+                            if (val.result !== undefined) {
+                                val = val.result;
+                            } else if (val.richText) {
+                                val = val.richText.map(t => t.text).join('');
+                            } else if (val.text) {
+                                val = val.text;
+                            }
+                        }
+                        if (val !== undefined && val !== null && val !== '') {
+                            hasData = true;
+                        }
+                        rowObj[h] = val ?? '';
+                    }
                 });
-
-                resolve(result);
-            } catch (err) {
-                reject(err);
+                if (hasData) {
+                    rows.push(rowObj);
+                }
             }
-        };
-        reader.onerror = (err) => reject(err);
-        reader.readAsArrayBuffer(file);
+        });
+
+        result[sheetName] = rows;
     });
+
+    return result;
 }
 
-export function exportComprehensiveReport(summary, standsProgress, tanggal, auditData = []) {
-    const wb = XLSX.utils.book_new();
+export async function exportComprehensiveReport(summary, standsProgress, tanggal, auditData = []) {
+    const wb = new ExcelJS.Workbook();
 
     const rekapData = standsProgress.map(p => ({
         Kode_Stand: p.kode_stand,
@@ -202,9 +252,7 @@ export function exportComprehensiveReport(summary, standsProgress, tanggal, audi
         Grand_Total_Menu2: p.m2_total,
         Status_Menu3: p.m3_status,
     }));
-
-    const ws1 = XLSX.utils.json_to_sheet(rekapData);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Rekap_Operasional');
+    addDataSheet(wb, 'Rekap_Operasional', rekapData);
 
     if (auditData && auditData.length > 0) {
         const auditRows = auditData.map(a => ({
@@ -217,15 +265,15 @@ export function exportComprehensiveReport(summary, standsProgress, tanggal, audi
             Deviasi_Persen: a.deviasi_percent + '%',
             Status_Audit: a.status,
         }));
-        const ws2 = XLSX.utils.json_to_sheet(auditRows);
-        XLSX.utils.book_append_sheet(wb, ws2, 'Audit_Reverse_Resep');
+        addDataSheet(wb, 'Audit_Reverse_Resep', auditRows);
     }
 
-    XLSX.writeFile(wb, `Laporan_Operasional_AMK_${tanggal}.xlsx`);
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, `Laporan_Operasional_AMK_${tanggal}.xlsx`);
 }
 
-export function exportAuditReport(auditData, tanggal, standNama = 'Semua Stand') {
-    const wb = XLSX.utils.book_new();
+export async function exportAuditReport(auditData, tanggal, standNama = 'Semua Stand') {
+    const wb = new ExcelJS.Workbook();
     const rows = (auditData || []).map(a => ({
         Kode_Bahan: a.kode_bahan || a.code,
         Nama_Bahan_Baku: a.nama_bahan_baku || a.name,
@@ -239,7 +287,8 @@ export function exportAuditReport(auditData, tanggal, standNama = 'Semua Stand')
         Deviasi_Persen: a.deviasi_percent + '%',
         Status_Audit: a.status,
     }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Audit_Reverse_Resep');
-    XLSX.writeFile(wb, `Audit_Reverse_Resep_${tanggal}_${standNama.replace(/\s+/g, '_')}.xlsx`);
+    addDataSheet(wb, 'Audit_Reverse_Resep', rows);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    triggerDownload(buffer, `Audit_Reverse_Resep_${tanggal}_${standNama.replace(/\s+/g, '_')}.xlsx`);
 }

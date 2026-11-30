@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class RecipeBatch extends Model
 {
     protected $table = 'recipe_batches';
-    protected $guarded = [];
+
+    protected $fillable = ['nama_batch', 'yield_ml', 'keterangan'];
 
     protected function casts(): array
     {
@@ -22,4 +23,3 @@ class RecipeBatch extends Model
         return $this->hasMany(RecipeBatchComponent::class, 'recipe_batch_id');
     }
 }
-

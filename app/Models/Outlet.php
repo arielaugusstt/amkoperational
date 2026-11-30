@@ -8,7 +8,20 @@ class Outlet extends Model
 {
     protected $table = 'outlets';
 
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'kode_stand',
+        'nama_stand',
+        'wilayah_laporan',
+        'blok_wa',
+        'urutan_tampil',
+        'punya_amkopi',
+        'urutan_amkopi_wa',
+        'tampilkan_csdng_wa',
+        'tampilkan_ptt_wa',
+        'is_premium',
+        'price_tier',
+        'status_aktif',
+    ];
 
     protected $casts = [
         'punya_amkopi' => 'boolean',

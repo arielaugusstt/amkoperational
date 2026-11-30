@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
 import { exportAuditReport } from '../../utils/excelEngine';
+import apiFetch from '../../utils/apiFetch';
 
 export default function ReverseAnalytic({ stands = [], tanggal }) {
     const [selectedStandId, setSelectedStandId] = useState('all');
@@ -16,7 +17,7 @@ export default function ReverseAnalytic({ stands = [], tanggal }) {
     const fetchAnalytic = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/admin/reverse-analytic?stand_id=${selectedStandId}&start_date=${startDate}&end_date=${endDate}`);
+            const res = await apiFetch(`/api/admin/reverse-analytic?stand_id=${selectedStandId}&start_date=${startDate}&end_date=${endDate}`);
             const data = await res.json();
             setAnalyticData(data);
         } catch (e) {

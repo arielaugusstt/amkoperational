@@ -8,7 +8,20 @@ class Ingredient extends Model
 {
     protected $table = 'ingredients';
 
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'code',
+        'name',
+        'category',
+        'dashboard_tier',
+        'base_unit',
+        'conversion_unit',
+        'conversion_factor',
+        'density_g_per_ml',
+        'display_order',
+        'notes',
+        'link_kode_qty_menu1',
+        'is_active',
+    ];
 
     protected $casts = [
         'dashboard_tier' => 'integer',

@@ -7,7 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class DailyInventoryMenu3 extends Model
 {
     protected $table = 'daily_inventories_menu3';
-    protected $guarded = [];
+
+    protected $fillable = [
+        'stand_id',
+        'tanggal',
+        'menu1_report_id',
+        'inventory_items',
+        'submitted_by',
+        'updated_by',
+    ];
 
     protected function casts(): array
     {
@@ -21,4 +29,3 @@ class DailyInventoryMenu3 extends Model
         return $this->belongsTo(MasterStand::class, 'stand_id');
     }
 }
-

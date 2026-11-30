@@ -8,7 +8,7 @@ class MenuPrice extends Model
 {
     protected $table = 'menu_prices';
 
-    protected $guarded = ['id'];
+    protected $fillable = ['menu_id', 'price_tier', 'price'];
 
     protected $casts = [
         'price' => 'integer',

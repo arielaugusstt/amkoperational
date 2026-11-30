@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class RecipeGlobalParam extends Model
 {
     protected $table = 'recipe_global_params';
-    protected $guarded = [];
+
+    protected $fillable = ['param_key', 'param_value', 'keterangan'];
 
     protected function casts(): array
     {
@@ -17,4 +18,3 @@ class RecipeGlobalParam extends Model
         ];
     }
 }
-

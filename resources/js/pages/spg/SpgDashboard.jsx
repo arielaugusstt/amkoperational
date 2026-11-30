@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Store, Calendar, FileText, ShoppingBag, Boxes, CheckCircle2, Clock, ChevronRight, AlertCircle } from 'lucide-react';
 import { formatDateIndo, formatRupiah } from '../../utils/formatters';
+import apiFetch from '../../utils/apiFetch';
 
 export default function SpgDashboard({
     stands = [],
@@ -21,7 +22,7 @@ export default function SpgDashboard({
         if (!selectedStand?.id) return;
         setLoadingStatus(true);
         try {
-            const res = await fetch(`/api/status-today?stand_id=${selectedStand.id}&tanggal=${tanggal}`);
+            const res = await apiFetch(`/api/status-today?stand_id=${selectedStand.id}&tanggal=${tanggal}`);
             const data = await res.json();
             if (data && data.menu1) {
                 setStatusData(data);

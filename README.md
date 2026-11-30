@@ -89,10 +89,13 @@ php artisan serve
 
 Buka di browser: `http://localhost:8000`
 
-### 4. Akun Demo Cepat
-- **Superadmin**: username `admin` | password / PIN `admin123`
-- **SPG 1**: username `spg1` | PIN `1234`
-- **SPG 2 s/d 15**: username `spg2` s/d `spg15` | PIN `1234`
+### 4. Akun Superadmin
+Buat akun Superadmin pertama Anda secara interaktif menggunakan command Artisan:
+```bash
+php artisan amk:create-admin
+```
+Ikuti instruksi di terminal untuk mengisi username dan password (minimal 8 karakter).
+Untuk akun SPG operasional lapangan, Superadmin dapat menambah dan mengelola akun SPG secara dinamis melalui menu **Master Data** di dashboard.
 
 ---
 

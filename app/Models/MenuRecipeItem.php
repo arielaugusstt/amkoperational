@@ -8,7 +8,7 @@ class MenuRecipeItem extends Model
 {
     protected $table = 'menu_recipe_items';
 
-    protected $guarded = ['id'];
+    protected $fillable = ['menu_id', 'base_recipe_id', 'ingredient_id', 'quantity', 'input_unit'];
 
     protected $casts = [
         'quantity' => 'float',

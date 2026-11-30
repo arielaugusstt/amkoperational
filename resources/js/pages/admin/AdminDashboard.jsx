@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah, formatDateIndo } from '../../utils/formatters';
 import { exportComprehensiveReport } from '../../utils/excelEngine';
+import apiFetch from '../../utils/apiFetch';
 
 export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
     const [stats, setStats] = useState(null);
@@ -14,13 +15,15 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteScope, setDeleteScope] = useState('date'); // 'date' | 'all'
     const [clearStorage, setClearStorage] = useState(true);
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [confirmText, setConfirmText] = useState('');
     const [deleting, setDeleting] = useState(false);
     const [feedback, setFeedback] = useState(null);
 
     const fetchStats = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/admin/dashboard-stats?tanggal=${tanggal}`);
+            const res = await apiFetch(`/api/admin/dashboard-stats?tanggal=${tanggal}`);
             const data = await res.json();
             setStats(data);
         } catch (e) {
@@ -37,7 +40,7 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
     const handleExportExcel = async () => {
         if (!stats) return;
         try {
-            const revRes = await fetch(`/api/admin/reverse-analytic?stand_id=all&start_date=${tanggal}&end_date=${tanggal}`);
+            const revRes = await apiFetch(`/api/admin/reverse-analytic?stand_id=all&start_date=${tanggal}&end_date=${tanggal}`);
             const revData = await revRes.json();
             exportComprehensiveReport(stats.summary, stats.stands_progress, tanggal, revData.table2_audit_comparison || []);
         } catch (e) {
@@ -61,19 +64,24 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
     };
 
     const handleExecuteDelete = async () => {
+        if (!confirmPassword) {
+            setFeedback({ type: 'error', message: 'Wajib memasukkan password admin untuk konfirmasi penghapusan.' });
+            return;
+        }
+        if (deleteScope === 'all' && confirmText !== 'HAPUS SEMUA') {
+            setFeedback({ type: 'error', message: 'Ketik "HAPUS SEMUA" persis untuk menghapus seluruh data transaksi.' });
+            return;
+        }
+
         setDeleting(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/admin/delete-operational-data', {
+            const res = await apiFetch('/api/admin/delete-operational-data', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     scope: deleteScope,
                     tanggal: tanggal,
+                    confirm_password: confirmPassword,
+                    confirm_text: confirmText,
                 }),
             });
 
@@ -83,6 +91,8 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
                     clearLocalDrafts();
                 }
                 setShowDeleteModal(false);
+                setConfirmPassword('');
+                setConfirmText('');
                 setFeedback({
                     type: 'success',
                     message: data.message || 'Data operasional berhasil dihapus.',
@@ -105,23 +115,18 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
     };
 
     const handleDeleteSingleStand = async (standId, standName) => {
-        const confirmed = window.confirm(`Apakah Anda yakin ingin menghapus seluruh data input hari ini (${formatDateIndo(tanggal)}) untuk stand ${standName}?`);
-        if (!confirmed) return;
+        const adminPwd = window.prompt(`Konfirmasi: Masukkan password Superadmin untuk menghapus seluruh data hari ini (${formatDateIndo(tanggal)}) untuk stand ${standName}:`);
+        if (!adminPwd) return;
 
         setLoading(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const res = await fetch('/api/admin/delete-operational-data', {
+            const res = await apiFetch('/api/admin/delete-operational-data', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
                 body: JSON.stringify({
                     scope: 'stand',
                     stand_id: standId,
                     tanggal: tanggal,
+                    confirm_password: adminPwd,
                 }),
             });
 
@@ -525,6 +530,35 @@ export default function AdminDashboard({ tanggal, setTanggal, onNavigate }) {
                                         </div>
                                     </label>
                                 </div>
+                            </div>
+
+                            {deleteScope === 'all' && (
+                                <div className="rounded-2xl border border-rose-300 bg-rose-50/70 p-3.5 space-y-2">
+                                    <label className="block text-xs font-bold text-rose-900">
+                                        Ketik konfirmasi: <span className="font-mono bg-rose-200 px-1 py-0.5 rounded text-rose-950">HAPUS SEMUA</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={confirmText}
+                                        onChange={(e) => setConfirmText(e.target.value)}
+                                        placeholder="Ketik HAPUS SEMUA persis"
+                                        className="w-full rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-950 placeholder-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                    />
+                                </div>
+                            )}
+
+                            <div className="space-y-1.5 pt-1">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                    Konfirmasi Password Admin <span className="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="Masukkan password akun Superadmin Anda"
+                                    required
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                />
                             </div>
 
                             <label className="flex items-center space-x-2.5 pt-2 text-xs font-semibold text-slate-700 cursor-pointer">
