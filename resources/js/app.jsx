@@ -13,6 +13,7 @@ import ReverseAnalytic from './pages/admin/ReverseAnalytic';
 import StockOpnameApproval from './pages/admin/StockOpnameApproval';
 import MasterDataExcel from './pages/admin/MasterDataExcel';
 import BiPivotCenter from './pages/admin/BiPivotCenter';
+import RekapTahunan from './pages/admin/RekapTahunan';
 
 function App() {
     const [user, setUser] = useState(null);
@@ -170,6 +171,10 @@ function App() {
                         stands={stands}
                         tanggal={tanggal}
                     />
+                )}
+
+                {activeTab === 'admin_yearly' && (
+                    <RekapTahunan />
                 )}
 
                 {activeTab === 'admin_wa' && (

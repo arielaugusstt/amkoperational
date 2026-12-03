@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import apiFetch from '../utils/apiFetch';
-import { Coffee, LogOut, LayoutDashboard, FileText, FlaskConical, CheckSquare, Database, KeyRound, X, BarChart3 } from 'lucide-react';
+import { Coffee, LogOut, LayoutDashboard, FileText, FlaskConical, CheckSquare, Database, KeyRound, X, BarChart3, CalendarRange } from 'lucide-react';
 
 export default function Navbar({ user, onLogout, activeTab, setActiveTab }) {
     const [showPwdModal, setShowPwdModal] = useState(false);
@@ -101,6 +101,13 @@ export default function Navbar({ user, onLogout, activeTab, setActiveTab }) {
                                 <span>BI & Pivot Center</span>
                             </button>
                             <button
+                                onClick={() => setActiveTab('admin_yearly')}
+                                className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'admin_yearly' ? 'bg-amber-50 text-amber-700' : 'text-slate-600 hover:bg-slate-100'}`}
+                            >
+                                <CalendarRange className="h-4 w-4" />
+                                <span>Rekap Tahunan</span>
+                            </button>
+                            <button
                                 onClick={() => setActiveTab('admin_wa')}
                                 className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'admin_wa' ? 'bg-amber-50 text-amber-700' : 'text-slate-600 hover:bg-slate-100'}`}
                             >
@@ -178,6 +185,12 @@ export default function Navbar({ user, onLogout, activeTab, setActiveTab }) {
                             className={`whitespace-nowrap px-3 py-1.5 rounded-lg transition ${activeTab === 'admin_bi' ? 'bg-amber-600 text-white' : 'bg-white text-slate-700 border border-slate-200'}`}
                         >
                             BI & Pivot Center
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('admin_yearly')}
+                            className={`whitespace-nowrap px-3 py-1.5 rounded-lg transition ${activeTab === 'admin_yearly' ? 'bg-amber-600 text-white' : 'bg-white text-slate-700 border border-slate-200'}`}
+                        >
+                            Rekap Tahunan
                         </button>
                         <button
                             onClick={() => setActiveTab('admin_wa')}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\BiYearlyRequest;
 use App\Http\Requests\UpdateRecipeParamRequest;
 use App\Http\Requests\UpdateSettingsRequest;
 use App\Models\AppSetting;
@@ -15,6 +16,7 @@ use App\Models\StockOpnameRequest;
 use App\Models\User;
 use App\Services\ReverseAnalyticsService;
 use App\Services\WhatsAppReportService;
+use App\Services\YearlyRecapService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -1025,5 +1027,15 @@ class AdminController extends Controller
                 'spg' => array_values($pivotSpg),
             ],
         ]);
+    }
+
+    public function biYearly(BiYearlyRequest $request, YearlyRecapService $yearlyRecapService)
+    {
+        return response()->json($yearlyRecapService->getYearlyRecap($request->year()));
+    }
+
+    public function biYearlyDaily(BiYearlyRequest $request, YearlyRecapService $yearlyRecapService)
+    {
+        return response()->json($yearlyRecapService->getDailyRows($request->year()));
     }
 }
